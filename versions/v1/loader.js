@@ -2,608 +2,191 @@
  * iSales AI Chat Widget Loader
  *
  * Usage:
- * <script src="https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/loader.js"></script>
  * <script>
- *   iSalesWidget.init({
- *     apiKey: 'your-api-key-here',
- *     position: 'bottom-right'
- *   });
+ *   window.iSalesWidget = window.iSalesWidget || [];
+ *   window.iSalesWidget.push(['init', { apiKey: 'your-api-key' }]);
  * </script>
+ * <script async src="https://widget.isales.ai/widget/v1/loader.js"></script>
+ *
+ * The same file is published to every channel (v1, v1.0, v1.0.0). It loads the widget of exactly
+ * its own version, so that a loader never runs with files of another release.
  */
 
 (function (window, document) {
   'use strict';
 
-  // Configuration - stable CDN URLs to prevent issues
-  const CONFIG = {
-    VERSION: (function () {
-      const placeholder = '1.0.70';
-      const splitPlaceholder = '{{VER' + 'SION}}';
-      return placeholder === splitPlaceholder ? 'dev' : placeholder;
-    })(), // Will be replaced during build
-    BUILD_TIME: (function () {
-      const placeholder = '2026-07-18T18:40:57.700Z';
-      const splitPlaceholder = '{{BUILD_' + 'TIME}}';
-      return placeholder === splitPlaceholder ? new Date().toISOString() : placeholder;
-    })(), // Will be replaced during build
-    WIDGET_CDN: (function () {
-      // ✅ FIXED: Use more reliable URL detection with fallback
-      try {
-        const currentScript = document.currentScript;
-        if (currentScript && currentScript.src) {
-          const url = new URL(currentScript.src);
-          const pathParts = url.pathname.split('/').filter((p) => p);
+  // The page has included the loader twice
+  if (window.iSalesWidgetLoader) return;
 
-          // Check for jsdelivr CDN pattern: /gh/owner/repo@version/dir/loader.js
-          if (pathParts.length >= 5 && pathParts[0] === 'gh' && pathParts[2].includes('@')) {
-            const [repoWithVersion, ...dirParts] = pathParts.slice(1);
-            const [owner, repoAndVersion] = repoWithVersion.split('/');
-            const [repo, version] = repoAndVersion.split('@');
-            const dir = dirParts.join('/');
+  // Filled in by scripts/release-files.js
+  const PLACEHOLDER = /^\{/;
+  const VERSION = PLACEHOLDER.test('1.1.0') ? 'dev' : '1.1.0';
+  const BUILD_TIME = '2026-12-23T09:54:51.118Z';
+  // On our CDN: { base, integrity } of the exact version
+  const RELEASE = /* RELEASE */ null;
 
-            if (owner && repo && version && dir) {
-              return `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${version}/${dir}/widget.js`;
-            }
-          }
-        }
-      } catch {
-        console.warn('[iSales Widget Loader] Dynamic URL detection failed, using fallback');
-      }
+  const TIMEOUT = 15000;
+  const CSS_TIMEOUT = 5000;
+  const ATTEMPTS = 3;
+  const RETRY_DELAY = 1000;
+  const UPDATE_INTERVAL = 5 * 60 * 1000;
+  const PUBLIC_REPO = 'iSales-AI/isales-widget';
 
-      // Fallback to default
-      return 'https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/widget.js';
-    })(),
-    WIDGET_CSS: (function () {
-      try {
-        const currentScript = document.currentScript;
-        if (currentScript && currentScript.src) {
-          const url = new URL(currentScript.src);
-          const pathParts = url.pathname.split('/').filter((p) => p);
-
-          // Check for jsdelivr CDN pattern: /gh/owner/repo@version/dir/loader.js
-          if (pathParts.length >= 5 && pathParts[0] === 'gh' && pathParts[2].includes('@')) {
-            const [repoWithVersion, ...dirParts] = pathParts.slice(1);
-            const [owner, repoAndVersion] = repoWithVersion.split('/');
-            const [repo, version] = repoAndVersion.split('@');
-            const dir = dirParts.join('/');
-
-            if (owner && repo && version && dir) {
-              return `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${version}/${dir}/widget.css`;
-            }
-          }
-        }
-      } catch {
-        console.warn('[iSales Widget Loader] Dynamic URL detection failed, using fallback');
-      }
-
-      return 'https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/widget.css';
-    })(),
-    SENTRY_CDN: 'https://js.sentry-cdn.com/a2bfb117449c28e80480c0becf8586b1.min.js',
-    TIMEOUT: 15000,
-    MAX_RETRIES: 3,
-    RETRY_DELAY: 1000,
-  };
-
-  // CDN Fallbacks for reliability - stable fallbacks
-  const CDN_FALLBACKS = (function () {
-    // ✅ FIXED: Extract repo and path info more safely
-    let repoPath = 'iSales-AI/isales-widget@main/latest';
-
+  /** Directory this file was loaded from. Works for every CDN and for self-hosted copies. */
+  const OWN_BASE = (function () {
+    const script =
+      document.currentScript || document.querySelector('script[src*="/loader.js"]') || {};
     try {
-      const currentScript = document.currentScript;
-      if (currentScript && currentScript.src) {
-        const url = new URL(currentScript.src);
-        const pathParts = url.pathname.split('/').filter((p) => p);
-
-        // Check for jsdelivr CDN pattern: /gh/owner/repo@version/dir/loader.js
-        if (pathParts.length >= 5 && pathParts[0] === 'gh' && pathParts[2].includes('@')) {
-          const [repoWithVersion, ...dirParts] = pathParts.slice(1);
-          const [owner, repoAndVersion] = repoWithVersion.split('/');
-          const [repo, version] = repoAndVersion.split('@');
-          const dir = dirParts.join('/');
-
-          if (owner && repo && version && dir) {
-            repoPath = `${owner}/${repo}@${version}/${dir}`;
-          }
-        }
-      }
-    } catch {
-      console.warn('[iSales Widget Loader] CDN fallback detection failed, using defaults');
+      return new URL('.', script.src).href;
+    } catch (_error) {
+      return null;
     }
-
-    return {
-      WIDGET: [
-        CONFIG.WIDGET_CDN,
-        `https://cdn.statically.io/gh/${repoPath}/widget.js`,
-        `https://raw.githack.com/${repoPath.replace('@', '/')}/widget.js`,
-        'https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/widget.js', // Final fallback
-      ],
-      CSS: [
-        CONFIG.WIDGET_CSS,
-        `https://cdn.statically.io/gh/${repoPath}/widget.css`,
-        `https://raw.githack.com/${repoPath.replace('@', '/')}/widget.css`,
-        'https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/widget.css', // Final fallback
-      ],
-    };
   })();
 
-  // State management
-  let isWidgetLoaded = false;
-  let loadingPromise = null;
-  let initQueue = [];
-  let loadingStartTime = null;
-  let customCDNConfig = null;
-
-  // Fetch polyfill for compatibility
-  const safeFetch = (function () {
-    if (typeof fetch !== 'undefined') {
-      return fetch;
-    }
-
-    // Fallback for environments without fetch
-    return function (url, options = {}) {
-      return new Promise((resolve, reject) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open(options.method || 'GET', url);
-
-        // Set headers
-        if (options.headers) {
-          Object.keys(options.headers).forEach((key) => {
-            xhr.setRequestHeader(key, options.headers[key]);
-          });
-        }
-
-        xhr.onload = () => {
-          const response = {
-            ok: xhr.status >= 200 && xhr.status < 300,
-            status: xhr.status,
-            statusText: xhr.statusText,
-            text: () => Promise.resolve(xhr.responseText),
-            json: () => Promise.resolve(JSON.parse(xhr.responseText)),
-          };
-          resolve(response);
-        };
-
-        xhr.onerror = () => reject(new Error('Network request failed'));
-        xhr.ontimeout = () => reject(new Error('Request timeout'));
-
-        // Set timeout
-        xhr.timeout = 10000; // 10 second timeout
-
-        xhr.send(options.body || null);
-      });
+  /** Where to take a file from, in order of preference. */
+  function getSources(file, custom) {
+    const sources = [];
+    const add = (url, integrity) => {
+      if (url && !sources.some((source) => source.url === url)) sources.push({ url, integrity });
     };
-  })();
+    add(custom);
+    if (RELEASE) add(RELEASE.base + file, RELEASE.integrity[file]);
+    if (OWN_BASE) add(OWN_BASE + file);
+    if (VERSION !== 'dev') {
+      add(`https://cdn.jsdelivr.net/gh/${PUBLIC_REPO}@main/versions/v${VERSION}/${file}`);
+      add(`https://raw.githack.com/${PUBLIC_REPO}/main/versions/v${VERSION}/${file}`);
+    }
+    add(`https://cdn.jsdelivr.net/gh/${PUBLIC_REPO}@main/latest/${file}`);
+    return sources;
+  }
 
   // Performance monitoring
-  function trackPerformance(event, duration = null) {
-    try {
-      if (!window.iSalesWidgetMetrics) window.iSalesWidgetMetrics = {};
-      window.iSalesWidgetMetrics[event] = duration || performance.now();
-    } catch {
-      // Silent fail for performance tracking
-    }
+  function trackPerformance(event, value) {
+    window.iSalesWidgetMetrics = window.iSalesWidgetMetrics || {};
+    window.iSalesWidgetMetrics[event] = value || performance.now();
   }
 
-  /**
-   * Load script with promise, timeout, and retry logic
-   */
-  function loadScriptWithRetry(sources, attempt = 1) {
+  /** Try the sources one after another, then once more from the start. */
+  function loadScript(sources) {
     return new Promise((resolve, reject) => {
-      if (typeof sources === 'string') sources = [sources];
+      let done = false;
 
-      const currentSrc = sources[0];
-      if (!currentSrc) {
-        reject(new Error('All CDN sources exhausted'));
-        return;
-      }
-
-      const script = document.createElement('script');
-      const timeout = setTimeout(() => {
-        script.remove();
-
-        // Try next CDN or retry current
-        if (sources.length > 1) {
-          loadScriptWithRetry(sources.slice(1), 1).then(resolve).catch(reject);
-        } else if (attempt < CONFIG.MAX_RETRIES) {
-          setTimeout(() => {
-            loadScriptWithRetry([currentSrc], attempt + 1)
-              .then(resolve)
-              .catch(reject);
-          }, CONFIG.RETRY_DELAY * attempt);
-        } else {
-          reject(
-            new Error(`Script load timeout after ${CONFIG.MAX_RETRIES} attempts: ${currentSrc}`)
-          );
-        }
-      }, CONFIG.TIMEOUT);
-
-      script.onload = () => {
-        clearTimeout(timeout);
-        trackPerformance(`script_loaded_${attempt > 1 ? 'retry' : 'first'}`);
-
-        // Publish the base directory of the script that ACTUALLY loaded, so
-        // runtime code resolves sibling assets (e.g. the vendored
-        // html2canvas.min.js used for screenshots) from the same CDN origin the
-        // host page already trusts — even when a fallback CDN served the widget.
-        try {
-          const baseUrl = new URL(currentSrc, window.location.href);
-          // pathname excludes query/fragment, so this is immune to
-          // `widget.js?v=1` and `widget.js#build42` style URLs.
-          if (baseUrl.pathname.endsWith('/widget.js')) {
-            baseUrl.pathname = baseUrl.pathname.replace(/[^/]*$/, '');
-            baseUrl.search = '';
-            baseUrl.hash = '';
-            window.__iSalesWidgetBase = baseUrl.href;
+      const tryNext = (index, attempt) => {
+        if (done) return;
+        if (index === sources.length) {
+          if (attempt === ATTEMPTS) {
+            done = true;
+            reject(new Error(`Failed to load the widget from ${sources.length} sources`));
+          } else {
+            setTimeout(() => tryNext(0, attempt + 1), RETRY_DELAY * attempt);
           }
-        } catch {
-          // Non-fatal: runtime falls back to scanning the widget <script> tag.
+          return;
         }
 
-        resolve();
-      };
+        const { url, integrity } = sources[index];
+        const script = document.createElement('script');
+        let failed = false;
+        const fail = () => {
+          if (failed) return;
+          failed = true;
+          clearTimeout(timeout);
+          tryNext(index + 1, attempt);
+        };
+        const timeout = setTimeout(fail, TIMEOUT);
 
-      script.onerror = () => {
-        clearTimeout(timeout);
-        script.remove();
-
-        // Try next CDN or retry current
-        if (sources.length > 1) {
-          loadScriptWithRetry(sources.slice(1), 1).then(resolve).catch(reject);
-        } else if (attempt < CONFIG.MAX_RETRIES) {
-          setTimeout(() => {
-            loadScriptWithRetry([currentSrc], attempt + 1)
-              .then(resolve)
-              .catch(reject);
-          }, CONFIG.RETRY_DELAY * attempt);
-        } else {
-          reject(
-            new Error(`Failed to load script after ${CONFIG.MAX_RETRIES} attempts: ${currentSrc}`)
-          );
-        }
-      };
-
-      script.src = currentSrc;
-      script.async = true;
-      script.crossOrigin = 'anonymous';
-      document.head.appendChild(script);
-    });
-  }
-
-  /**
-   * Load CSS with fallback support
-   */
-  function loadCSSWithFallback(sources) {
-    return new Promise((resolve) => {
-      if (typeof sources === 'string') sources = [sources];
-
-      const currentSrc = sources[0];
-      if (!currentSrc) {
-        resolve(); // CSS is non-critical, don't fail
-        return;
-      }
-
-      // Check if already loaded as stylesheet
-      if (document.querySelector(`link[rel="stylesheet"][href="${currentSrc}"]`)) {
-        resolve();
-        return;
-      }
-
-      // Check if already preloaded - convert preload to stylesheet to avoid waste
-      // First try exact match
-      let preloadedLink = document.querySelector(
-        `link[rel="preload"][href="${currentSrc}"][as="style"]`
-      );
-
-      // If no exact match, check for any preloaded widget.css from known domains
-      if (!preloadedLink) {
-        // Check for widget.css from any domain
-        const preloadedLinks = document.querySelectorAll('link[rel="preload"][as="style"]');
-        for (const link of preloadedLinks) {
-          const href = link.getAttribute('href');
-          if (
-            href &&
-            (href.includes('/widget.css') ||
-              href.includes('/widget/v1/widget.css') ||
-              href.includes('isales-widget') ||
-              href.includes('widget.isales.ai'))
-          ) {
-            preloadedLink = link;
-            console.warn('[iSales Widget] Found preloaded CSS from different CDN:', href);
-            break;
-          }
-        }
-      }
-
-      if (preloadedLink) {
-        // Convert preload to stylesheet
-        preloadedLink.rel = 'stylesheet';
-
-        // Remove the as attribute as it's no longer a preload
-        preloadedLink.removeAttribute('as');
-
-        // Set up load handlers
-        const loadHandler = () => {
-          trackPerformance('css_loaded_from_preload');
+        script.onerror = () => {
+          script.remove();
+          fail();
+        };
+        // Also counts if a slow source answers after its timeout
+        script.onload = () => {
+          clearTimeout(timeout);
+          if (done) return;
+          done = true;
+          trackPerformance(attempt > 1 ? 'script_loaded_retry' : 'script_loaded_first');
+          // The widget takes monitoring.js and html2canvas.min.js from the same directory
+          window.__iSalesWidgetBase = new URL('.', script.src).href;
           resolve();
         };
+        script.src = url;
+        script.async = true;
+        script.crossOrigin = 'anonymous';
+        if (integrity) script.integrity = integrity;
+        document.head.appendChild(script);
+      };
 
-        const errorHandler = () => {
-          // Fallback to loading from our CDN if preloaded resource fails
-          console.warn('[iSales Widget] Preloaded CSS failed to load, falling back to CDN');
-          preloadedLink.remove(); // Clean up the failed preload
+      tryNext(0, 1);
+    });
+  }
 
-          // Create new link element with our CDN URL
-          createNewStylesheet();
-        };
-
-        // Check if stylesheet is already loaded (for already converted preloads)
-        if (preloadedLink.sheet) {
-          loadHandler();
-        } else {
-          preloadedLink.onload = loadHandler;
-          preloadedLink.onerror = errorHandler;
+  /** The widget starts even without its styles, so this never fails. */
+  function loadCSS(sources) {
+    return new Promise((resolve) => {
+      const tryNext = (index) => {
+        if (index === sources.length) {
+          resolve();
+          return;
         }
-        return;
-      }
-
-      // No preload found, create new stylesheet
-      createNewStylesheet();
-
-      function createNewStylesheet() {
+        const { url, integrity } = sources[index];
         const link = document.createElement('link');
-        let resolved = false;
+        let settled = false;
+        const settle = (next) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeout);
+          next();
+        };
+        const timeout = setTimeout(() => settle(() => tryNext(index + 1)), CSS_TIMEOUT);
 
-        const resolveOnce = () => {
-          if (!resolved) {
-            resolved = true;
+        link.onload = () =>
+          settle(() => {
+            trackPerformance('css_loaded_fresh');
             resolve();
-          }
-        };
-
-        // CSS loading is non-blocking, timeout after reasonable time
-        const timeout = setTimeout(() => {
-          if (sources.length > 1) {
-            loadCSSWithFallback(sources.slice(1)).then(resolveOnce);
-          } else {
-            resolveOnce(); // Don't fail on CSS load issues
-          }
-        }, 5000);
-
-        link.onload = () => {
-          clearTimeout(timeout);
-          trackPerformance('css_loaded_fresh');
-          resolveOnce();
-        };
-
+          });
         link.onerror = () => {
-          clearTimeout(timeout);
-          if (sources.length > 1) {
-            loadCSSWithFallback(sources.slice(1)).then(resolveOnce);
-          } else {
-            resolveOnce(); // Don't fail on CSS load issues
-          }
+          link.remove();
+          settle(() => tryNext(index + 1));
         };
-
         link.rel = 'stylesheet';
-        link.href = currentSrc;
+        link.href = url;
         link.crossOrigin = 'anonymous';
+        if (integrity) link.integrity = integrity;
         document.head.appendChild(link);
-      }
+      };
+      tryNext(0);
     });
   }
 
   /**
-   * Load Sentry CDN for error monitoring (optional, non-blocking)
+   * One request to our error tracker when the widget could not be loaded at all. No SDK: the page
+   * may have its own Sentry, which must not be touched.
    */
-  function loadSentryAsync() {
+  function reportLoadFailure(error) {
+    if (VERSION === 'dev') return;
     try {
-      // ✅ ENHANCED: Check if Sentry is already loaded to prevent duplicate loading
-      if (window.Sentry) {
-        if (window.iSalesWidgetMetrics) {
-          window.iSalesWidgetMetrics.sentry_already_loaded = performance.now();
-        }
-
-        // Sentry already exists - let the widget handle configuration
-        console.warn(
-          '[iSales Widget Loader] Sentry already loaded - skipping loader initialization'
-        );
-        return;
-      }
-
-      // ✅ ENHANCED: Check if there's already a Sentry script loading
-      const existingSentryScript = document.querySelector('script[src*="sentry"]');
-      if (existingSentryScript) {
-        console.warn(
-          '[iSales Widget Loader] Sentry script already loading - skipping duplicate load'
-        );
-        return;
-      }
-
-      // ✅ CSP-Safe: Don't load Sentry if CSP might block it
-      // Check if we're in a strict CSP environment
-      if (document.querySelector('meta[http-equiv="Content-Security-Policy"]')) {
-        console.warn('[iSales Widget Loader] CSP detected - skipping Sentry to avoid violations');
-        return;
-      }
-
-      // Configure Sentry before loading the script
-      window.sentryOnLoad = function () {
-        if (window.Sentry) {
-          try {
-            window.Sentry.init({
-              dsn: 'https://0eb219e66f0cf24cc925bb03e51b8661@o1095910.ingest.us.sentry.io/4511648628801536',
-              environment: 'production',
-              release: CONFIG.VERSION,
-              sampleRate: 1.0,
-              tracesSampleRate: 0.1,
-              beforeSend: function (event) {
-                // Filter loader-specific events
-                if (event.tags?.component !== 'widget') {
-                  event.tags = event.tags || {};
-                  event.tags.component = 'widget-loader';
-                }
-                return event;
-              },
-              initialScope: {
-                tags: {
-                  component: 'widget-loader',
-                  version: CONFIG.VERSION,
-                },
-              },
-            });
-
-            // ✅ NEW: Mark that loader initialized Sentry
-            window.iSalesLoaderSentryInit = true;
-
-            // Track loader initialization
-            window.Sentry.addBreadcrumb({
-              category: 'loader',
-              message: 'Widget loader initialized Sentry',
-              level: 'info',
-              data: {
-                timestamp: Date.now(),
-                version: CONFIG.VERSION,
-                method: 'loader',
-              },
-            });
-
-            if (window.iSalesWidgetMetrics) {
-              window.iSalesWidgetMetrics.sentry_init_by_loader = performance.now();
-            }
-          } catch (error) {
-            console.warn('[iSales Widget Loader] Sentry initialization failed:', error);
-          }
-        }
+      const eventId = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
+        byte.toString(16).padStart(2, '0')
+      ).join('');
+      const event = {
+        platform: 'javascript',
+        level: 'error',
+        environment: 'production',
+        release: VERSION,
+        tags: { component: 'widget-loader', error_type: 'load_failure' },
+        exception: { values: [{ type: 'Error', value: error.message }] },
+        request: { url: location.origin + location.pathname },
       };
-
-      // Load Sentry script asynchronously with CSP error handling
-      const script = document.createElement('script');
-      script.src = CONFIG.SENTRY_CDN;
-      script.crossOrigin = 'anonymous';
-      script.async = true;
-      script.setAttribute('data-loaded-by', 'isales-loader'); // ✅ NEW: Mark script source
-
-      script.onload = () => {
-        trackPerformance('sentry_loaded');
-        if (window.iSalesWidgetMetrics) {
-          window.iSalesWidgetMetrics.sentry_script_loaded = performance.now();
+      fetch(
+        'https://o1095910.ingest.us.sentry.io/api/4511648628801536/envelope/?sentry_version=7&sentry_key=0eb219e66f0cf24cc925bb03e51b8661',
+        {
+          method: 'POST',
+          keepalive: true,
+          body: [{ event_id: eventId }, { type: 'event' }, event].map(JSON.stringify).join('\n'),
         }
-      };
-
-      script.onerror = (_error) => {
-        // ✅ ENHANCED: Better CSP error handling
-        console.warn(
-          '[iSales Widget Loader] Sentry failed to load (likely CSP) - continuing without monitoring'
-        );
-        if (window.iSalesWidgetMetrics) {
-          window.iSalesWidgetMetrics.sentry_load_failed = performance.now();
-          window.iSalesWidgetMetrics.sentry_block_reason = 'csp_or_network';
-        }
-      };
-
-      document.head.appendChild(script);
-    } catch (error) {
-      // Silent fail - Sentry is optional
-      console.warn('[iSales Widget Loader] Sentry initialization skipped:', error.message);
+      ).catch(() => {});
+    } catch (_error) {
+      // Reporting is optional
     }
-  }
-
-  /**
-   * Preload resources strategically to avoid unused preload warnings
-   */
-  function preloadCriticalResources() {
-    if (document.head && document.head.insertAdjacentHTML) {
-      try {
-        // Only preload script since it's the critical path blocker
-        // CSS will be loaded immediately after anyway, so preloading it causes the warning
-        document.head.insertAdjacentHTML(
-          'beforeend',
-          `<link rel="preload" href="${CDN_FALLBACKS.WIDGET[0]}" as="script" crossorigin="anonymous">`
-        );
-      } catch {
-        // Ignore preload errors - not critical
-      }
-    }
-  }
-
-  /**
-   * Load all dependencies with enhanced reliability
-   */
-  async function loadDependencies() {
-    if (loadingPromise) {
-      return loadingPromise;
-    }
-
-    loadingStartTime = performance.now();
-    trackPerformance('load_start');
-
-    // Define sources early so they're available in error handling
-    const widgetSources = customCDNConfig?.widget
-      ? [customCDNConfig.widget, ...CDN_FALLBACKS.WIDGET]
-      : CDN_FALLBACKS.WIDGET;
-
-    const cssSources = customCDNConfig?.css
-      ? [customCDNConfig.css, ...CDN_FALLBACKS.CSS]
-      : CDN_FALLBACKS.CSS;
-
-    loadingPromise = (async () => {
-      try {
-        // Start Sentry loading early (optional, non-blocking)
-        loadSentryAsync();
-
-        // Preload only the script (critical path) - avoid CSS preload to prevent warnings
-        preloadCriticalResources();
-
-        // Start CSS loading immediately (in parallel with script)
-        const cssPromise = loadCSSWithFallback(cssSources);
-
-        // Load the main widget script
-        if (!isWidgetLoaded) {
-          console.warn('[iSales Widget Loader] Loading widget script from:', widgetSources[0]);
-          await loadScriptWithRetry(widgetSources);
-          isWidgetLoaded = true;
-          console.warn('[iSales Widget Loader] Widget script loaded successfully');
-        }
-
-        // Wait for CSS to complete (non-critical, won't block script execution)
-        await cssPromise;
-
-        const loadTime = performance.now() - loadingStartTime;
-        trackPerformance('total_load_time', loadTime);
-
-        // Log success metrics - only warn if loading is slow
-        if (loadTime >= 3000) {
-          console.warn(`[iSales Widget] Slow loading detected: ${Math.round(loadTime)}ms`);
-        }
-      } catch (error) {
-        const loadTime = performance.now() - loadingStartTime;
-        trackPerformance('load_error', loadTime);
-        console.error('[iSales Widget Loader] Failed to load dependencies:', error);
-
-        // Track error in Sentry if available
-        if (window.Sentry && window.Sentry.captureException) {
-          window.Sentry.captureException(error, {
-            tags: {
-              component: 'widget-loader',
-              error_type: 'load_failure',
-            },
-            contexts: {
-              loader_context: {
-                loadTime,
-                widgetSources: widgetSources?.slice(0, 2), // Don't send all URLs
-                cssSources: cssSources?.slice(0, 2),
-                timestamp: Date.now(),
-              },
-            },
-          });
-        }
-
-        throw error;
-      }
-    })();
-
-    return loadingPromise;
   }
 
   /**
@@ -1032,345 +615,243 @@
     setTimeout(() => checkCSSLoaded(0), 100);
   }
 
-  /**
-   * Initialize widget with config
-   */
-  async function init(config) {
-    if (!config || !config.apiKey) {
-      throw new Error('Widget requires apiKey');
-    }
+  const bodyReady = () =>
+    new Promise((resolve) => {
+      if (document.body) resolve();
+      else document.addEventListener('DOMContentLoaded', () => resolve(), { once: true });
+    });
 
-    trackPerformance('init_start');
+  // Commands given before the widget has loaded, in order
+  let queue = [];
+  let loading = null;
+  let core = null;
 
+  function execute({ command, args, resolve, reject }) {
     try {
-      // Store custom CDN config if provided
-      if (config.cdn) {
-        customCDNConfig = {
-          widget: config.cdn.widgetUrl || CONFIG.WIDGET_CDN,
-          css: config.cdn.cssUrl || CONFIG.WIDGET_CSS,
-        };
-      }
+      const result = core[command](...args);
+      if (resolve) resolve(result);
+    } catch (error) {
+      if (reject) reject(error);
+      else console.error(`[iSales Widget Loader] Command '${command}' failed:`, error);
+    }
+  }
 
+  async function load(config) {
+    trackPerformance('load_start');
+    const startTime = performance.now();
+    const cdn = config.cdn || {};
+    const styles = loadCSS(getSources('widget.css', cdn.cssUrl));
+    const script = loadScript(getSources('widget.js', cdn.widgetUrl));
+    bodyReady().then(() => {
       // Apply theme early to prevent flash
-      applyEarlyTheme(config);
-
-      await loadDependencies();
-
-      // ✅ FIXED: Wait for actual widget to be ready with timeout and debugging
-      const waitForWidget = async (maxAttempts = 50) => {
-        console.warn('[iSales Widget Loader] Waiting for widget to initialize...');
-
-        for (let i = 0; i < maxAttempts; i++) {
-          // Debug info every 10 attempts
-          if (i % 10 === 0 && i > 0) {
-            console.warn(`[iSales Widget Loader] Still waiting... attempt ${i}/${maxAttempts}`);
-            console.warn('Available objects:', {
-              iSalesWidgetCore: !!window.iSalesWidgetCore,
-              iSalesWidget: !!window.iSalesWidget,
-              iSalesWidgetType: typeof window.iSalesWidget,
-              hasInit: !!window.iSalesWidget?.init,
-              isActualWidget: !!window.iSalesWidget?._isActualWidget,
-              isOurInit: window.iSalesWidget?.init === init,
-            });
-          }
-
-          // Check if actual widget is loaded (not the loader's proxy)
-          if (window.iSalesWidgetCore && typeof window.iSalesWidgetCore.init === 'function') {
-            console.warn('[iSales Widget Loader] Found iSalesWidgetCore, initializing...');
-            return window.iSalesWidgetCore;
-          }
-
-          // Fallback: check if window.iSalesWidget is the actual widget (not our proxy)
-          if (
-            window.iSalesWidget &&
-            typeof window.iSalesWidget.init === 'function' &&
-            window.iSalesWidget.init !== init && // ✅ CRITICAL: Not our own init function
-            window.iSalesWidget._isActualWidget
-          ) {
-            console.warn('[iSales Widget Loader] Found actual widget, initializing...');
-            return window.iSalesWidget;
-          }
-
-          await new Promise((resolve) => setTimeout(resolve, 100));
-        }
-
-        // Enhanced error with debug info
-        const debugInfo = {
-          iSalesWidgetCore: !!window.iSalesWidgetCore,
-          iSalesWidget: !!window.iSalesWidget,
-          iSalesWidgetType: typeof window.iSalesWidget,
-          hasInit: !!window.iSalesWidget?.init,
-          isActualWidget: !!window.iSalesWidget?._isActualWidget,
-          isOurInit: window.iSalesWidget?.init === init,
-          loadingPromise: !!loadingPromise,
-          isWidgetLoaded: isWidgetLoaded,
-        };
-
-        console.error(
-          '[iSales Widget Loader] Widget initialization timeout after 5 seconds:',
-          debugInfo
-        );
-        throw new Error(`Widget initialization timeout. Debug info: ${JSON.stringify(debugInfo)}`);
-      };
-
-      // Initialize the actual widget
-      const actualWidget = await waitForWidget();
-      const initResult = await actualWidget.init(config);
-      trackPerformance('init_complete');
-      return initResult;
-    } catch (error) {
-      trackPerformance('init_error');
-      console.error('[iSales Widget Loader] Initialization failed:', error);
-
-      // Attempt graceful degradation
-      if (typeof config.onError === 'function') {
-        config.onError(error);
-      }
-
-      throw error;
-    }
-  }
-
-  /**
-   * Queue commands until widget is ready
-   */
-  function queueCommand(command, args) {
-    initQueue.push([command, args]);
-  }
-
-  /**
-   * Process queued commands
-   */
-  async function processQueue() {
-    if (initQueue.length === 0) return;
+      if (!core) applyEarlyTheme(config);
+    });
 
     try {
-      await loadDependencies();
-
-      // ✅ FIXED: Process commands with actual widget, not loader proxy
-      const actualWidget =
-        window.iSalesWidgetCore ||
-        (window.iSalesWidget?._isActualWidget ? window.iSalesWidget : null);
-
-      if (actualWidget) {
-        console.warn(`[iSales Widget Loader] Processing ${initQueue.length} queued commands...`);
-
-        // Process all queued commands
-        initQueue.forEach(([command, args]) => {
-          if (typeof actualWidget[command] === 'function') {
-            actualWidget[command](...args);
-          } else {
-            console.warn(`[iSales Widget Loader] Command not available: ${command}`);
-          }
-        });
-
-        initQueue = [];
-      } else {
-        console.warn('[iSales Widget Loader] Widget not ready, keeping commands in queue');
-      }
+      await script;
+      await styles;
+      await bodyReady();
+      if (!window.iSalesWidgetCore) throw new Error('The widget script has not started');
     } catch (error) {
-      console.error('[iSales Widget Loader] Failed to process queue:', error);
+      trackPerformance('load_error', performance.now() - startTime);
+      console.error('[iSales Widget Loader] Failed to load the widget:', error);
+      reportLoadFailure(error);
+      // The page may call init() again
+      loading = null;
+      const failed = queue.filter((item) => item.reject);
+      queue = queue.filter((item) => !item.reject);
+      failed.forEach((item) => item.reject(error));
+      if (typeof config.onError === 'function') config.onError(error);
+      return;
     }
+
+    adoptWidget(window.iSalesWidgetCore);
+    queue.splice(0).forEach(execute);
+    trackPerformance('total_load_time', performance.now() - startTime);
+    trackPerformance('init_complete');
+    core.on('open', () => (isOpen = true));
+    core.on('close', () => (isOpen = false));
   }
 
+  /** From now on the page works with the widget itself. The loader's own methods stay there too. */
+  function adoptWidget(api) {
+    core = api;
+    Object.keys(loaderAPI).forEach((name) => {
+      if (!(name in core) && name !== '_isLoaderAPI') core[name] = loaderAPI[name];
+    });
+    window.iSalesWidget = core;
+  }
+
+  /** Forward to the widget, or remember until it has loaded. */
+  const command =
+    (name) =>
+    (...args) => {
+      if (core) return core[name](...args);
+      queue.push({ command: name, args });
+    };
+
+  const commandWithResult =
+    (name) =>
+    (...args) => {
+      if (core) return Promise.resolve(core[name](...args));
+      const result = new Promise((resolve, reject) => {
+        queue.push({ command: name, args, resolve, reject });
+      });
+      // The error is already in the console: do not report it to the page as unhandled as well
+      result.catch(() => {});
+      return result;
+    };
+
+  const enqueueInit = commandWithResult('init');
+  function init(config) {
+    if (!config || !config.apiKey) return Promise.reject(new Error('Widget requires apiKey'));
+    const result = enqueueInit(config);
+    if (!core && !loading) loading = load(config);
+    return result;
+  }
+
+  // --- Updates -------------------------------------------------------------------------------
+
+  let isOpen = false;
+  let hasInput = false;
+  let isReloadPlanned = false;
+  let updateTimer = null;
+
+  const isAutoUpdateEnabled = () => window.iSalesWidgetAutoUpdate === true;
+
   /**
-   * Check for widget updates using safeFetch
+   * Every page view already gets the current version of the channel. A page that stays open for
+   * long is reloaded only if the site has asked for it, and only when the visitor cannot lose
+   * anything: the tab is in the background, nothing was typed and the chat is closed.
    */
+  function reloadWhenIdle(version) {
+    if (isReloadPlanned) return;
+    const key = 'isw_reloaded_for';
+    const tryReload = () => {
+      if (!isAutoUpdateEnabled() || !document.hidden || hasInput || isOpen) return;
+      document.removeEventListener('visibilitychange', tryReload);
+      try {
+        // A CDN may still serve the old loader: once per version is enough
+        if (sessionStorage.getItem(key) === version) return;
+        sessionStorage.setItem(key, version);
+      } catch (_error) {
+        return;
+      }
+      location.reload();
+    };
+    isReloadPlanned = true;
+    document.addEventListener('visibilitychange', tryReload);
+    tryReload();
+  }
+
+  function enableAutoUpdate() {
+    window.iSalesWidgetAutoUpdate = true;
+    if (updateTimer) return;
+    updateTimer = setInterval(checkForUpdates, UPDATE_INTERVAL);
+    document.addEventListener('input', () => (hasInput = true), { capture: true, passive: true });
+  }
+
+  function disableAutoUpdate() {
+    window.iSalesWidgetAutoUpdate = false;
+  }
+
+  /** Compare with the manifest of the channel. An exact version never has updates. */
   async function checkForUpdates() {
     try {
-      const manifestUrl = CONFIG.WIDGET_CDN.replace('/widget.js', '/manifest.json');
-
-      console.warn('[iSales Widget] Checking for updates from:', manifestUrl);
-
-      // Cache-bust via query param instead of Cache-Control/Pragma headers.
-      // Those headers make the request "non-simple" and trigger a CORS preflight
-      // (OPTIONS) that the CDN worker must explicitly allow; the query param
-      // achieves the same freshness with a plain simple GET (no preflight).
-      const bust = manifestUrl.includes('?') ? '&' : '?';
-      const response = await safeFetch(`${manifestUrl}${bust}t=${Date.now()}`, {
-        method: 'GET',
-      });
-
-      if (!response.ok) {
-        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
-      }
-
+      if (!OWN_BASE) throw new Error('Unknown channel');
+      // A query instead of request headers: those would need a CORS preflight
+      const response = await fetch(`${OWN_BASE}manifest.json?t=${Date.now()}`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const manifest = await response.json();
-      const latestVersion = manifest.version;
-      const currentVersion = CONFIG.VERSION;
-
-      console.warn('[iSales Widget] Version check:', {
-        current: currentVersion,
-        latest: latestVersion,
-        buildTime: CONFIG.BUILD_TIME,
-      });
-
-      if (latestVersion !== currentVersion) {
-        console.warn(
-          `[iSales Widget] New version available: ${latestVersion} (current: ${currentVersion})`
-        );
-
-        // Track update event
+      const hasUpdate = VERSION !== 'dev' && manifest.version !== VERSION;
+      if (hasUpdate) {
         trackPerformance('update_available');
-
-        // Optional: Auto-reload if user has enabled it
-        if (window.iSalesWidgetAutoUpdate !== false) {
-          console.warn('[iSales Widget] Auto-updating to latest version...');
-          setTimeout(() => {
-            location.reload();
-          }, 1000);
-        }
-
-        return {
-          hasUpdate: true,
-          currentVersion,
-          latestVersion,
-          manifest,
-        };
+        if (isAutoUpdateEnabled()) reloadWhenIdle(manifest.version);
       }
-
-      return {
-        hasUpdate: false,
-        currentVersion,
-        latestVersion,
-        manifest,
-      };
+      return { hasUpdate, currentVersion: VERSION, latestVersion: manifest.version, manifest };
     } catch (error) {
-      console.warn('[iSales Widget] Version check failed:', error.message);
       trackPerformance('version_check_error');
-
-      return {
-        hasUpdate: false,
-        currentVersion: CONFIG.VERSION,
-        error: error.message,
-      };
+      return { hasUpdate: false, currentVersion: VERSION, error: error.message };
     }
   }
 
-  /**
-   * Widget API proxy - Only includes methods that actually exist in the widget
-   */
-  const widgetAPI = {
-    // Core methods
-    init: init,
-    open: (...args) => queueCommand('open', args),
-    close: (...args) => queueCommand('close', args),
-    toggle: (...args) => queueCommand('toggle', args),
+  // --- Public API ----------------------------------------------------------------------------
 
-    // Messaging
-    sendMessage: (...args) => queueCommand('sendMessage', args),
+  const getHealth = () => ({
+    version: VERSION,
+    buildTime: BUILD_TIME,
+    status: core ? 'loaded' : loading ? 'loading' : 'idle',
+    timestamp: Date.now(),
+  });
 
-    // User management
-    identify: (...args) => queueCommand('identify', args),
+  const loaderAPI = {
+    // Tells the widget not to replace window.iSalesWidget before the queue is processed
+    _isLoaderAPI: true,
+    _version: VERSION,
+    _buildTime: BUILD_TIME,
 
-    // Analytics
-    track: (...args) => queueCommand('track', args),
+    init,
+    push: (...commands) => {
+      commands.forEach((item) => {
+        const [name, ...args] = Array.isArray(item) ? item : [];
+        const method = loaderAPI[name];
+        if (typeof method !== 'function') {
+          console.warn('[iSales Widget Loader] Unknown command:', name);
+          return;
+        }
+        const result = method(...args);
+        if (result && typeof result.catch === 'function') result.catch(() => {});
+      });
+    },
 
-    // Event handling
-    on: (...args) => queueCommand('on', args),
-    off: (...args) => queueCommand('off', args),
-
-    // Navigation methods (that actually exist)
-    navigateTo: (...args) => queueCommand('navigateTo', args),
-    scrollToElement: (...args) => queueCommand('scrollToElement', args),
-    sendCustomEvent: (...args) => queueCommand('sendCustomEvent', args),
-
-    // Screenshot methods (that actually exist)
-    captureElement: (...args) => queueCommand('captureElement', args),
-    captureViewport: (...args) => queueCommand('captureViewport', args),
-
-    // Utility methods
-    destroy: (...args) => queueCommand('destroy', args),
-
-    // Loader-specific methods
     getMetrics: () => window.iSalesWidgetMetrics || {},
-    getHealth: () => ({
-      version: CONFIG.VERSION,
-      buildTime: CONFIG.BUILD_TIME,
-      status: isWidgetLoaded ? 'loaded' : 'loading',
-      loadingPromise: !!loadingPromise,
-      timestamp: Date.now(),
-    }),
-    _version: CONFIG.VERSION,
-    _buildTime: CONFIG.BUILD_TIME,
-
-    // Version checking and auto-update
-    checkForUpdates: async () => checkForUpdates(),
-    getCurrentVersion: () => CONFIG.VERSION,
-    getBuildTime: () => CONFIG.BUILD_TIME,
-
-    // Auto-update control
-    enableAutoUpdate: () => {
-      window.iSalesWidgetAutoUpdate = true;
-    },
-    disableAutoUpdate: () => {
-      window.iSalesWidgetAutoUpdate = false;
-    },
-    isAutoUpdateEnabled: () => window.iSalesWidgetAutoUpdate !== false,
+    getHealth,
+    checkForUpdates,
+    getCurrentVersion: () => VERSION,
+    getBuildTime: () => BUILD_TIME,
+    enableAutoUpdate,
+    disableAutoUpdate,
+    isAutoUpdateEnabled,
   };
 
-  // ✅ FIXED: Expose API without overwriting actual widget
-  if (!window.iSalesWidget) {
-    window.iSalesWidget = widgetAPI;
-  } else if (Array.isArray(window.iSalesWidget)) {
-    // Process existing queue if iSalesWidget is an array
-    const existingQueue = window.iSalesWidget;
-    window.iSalesWidget = widgetAPI;
+  [
+    'open',
+    'close',
+    'toggle',
+    'addMessage',
+    'identify',
+    'track',
+    'on',
+    'off',
+    'onReady',
+    'destroy',
+    'goBack',
+    'goForward',
+    'refreshPage',
+    'navigateTo',
+    'scrollToElement',
+    'sendCustomEvent',
+    'setWidgetMode',
+    'setSuggestedQuestions',
+  ].forEach((name) => {
+    loaderAPI[name] = command(name);
+  });
 
-    // Process existing commands
-    existingQueue.forEach((cmd) => {
-      if (Array.isArray(cmd) && cmd.length >= 2) {
-        const [command, ...args] = cmd;
-        if (typeof widgetAPI[command] === 'function') {
-          widgetAPI[command](...args);
-        }
-      }
-    });
-  } else if (window.iSalesWidget && !window.iSalesWidget._isActualWidget) {
-    // Only overwrite if it's not the actual widget
-    window.iSalesWidget = widgetAPI;
-  }
+  ['sendMessage', 'captureElement', 'captureViewport', 'loadReactCalendly'].forEach((name) => {
+    loaderAPI[name] = commandWithResult(name);
+  });
 
-  // ✅ FIXED: Store loader API separately to avoid conflicts
-  window.iSalesWidgetLoader = widgetAPI;
+  window.iSalesWidgetLoader = loaderAPI;
+  window.iSalesWidgetHealth = getHealth();
 
-  // Auto-process queue when DOM is ready
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', processQueue);
+  const existing = window.iSalesWidget;
+  if (existing && existing._isActualWidget) {
+    // widget.js is already on the page
+    adoptWidget(existing);
   } else {
-    setTimeout(processQueue, 0);
+    window.iSalesWidget = loaderAPI;
+    if (Array.isArray(existing)) loaderAPI.push(...existing);
   }
 
-  // Periodic version check (every 5 minutes, but not too aggressive)
-  let versionCheckInterval;
-  function startVersionCheck() {
-    // Don't check too frequently
-    if (versionCheckInterval) return;
-
-    versionCheckInterval = setInterval(
-      async () => {
-        try {
-          await checkForUpdates();
-        } catch {
-          // Silent fail - version checking is optional
-        }
-      },
-      5 * 60 * 1000
-    ); // Check every 5 minutes
-  }
-
-  // Start version checking after widget is loaded
-  setTimeout(startVersionCheck, 30000); // Wait 30 seconds before first check
-
-  // Health check endpoint for monitoring
-  if (typeof window !== 'undefined') {
-    window.iSalesWidgetHealth = {
-      version: CONFIG.VERSION,
-      buildTime: CONFIG.BUILD_TIME,
-      status: 'loading',
-      loadingPromise: !!loadingPromise,
-      timestamp: Date.now(),
-      versionCheckActive: !!versionCheckInterval,
-    };
-  }
+  if (isAutoUpdateEnabled()) enableAutoUpdate();
 })(window, document);

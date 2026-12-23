@@ -1,24 +1,21 @@
 {
-  "version": "1.0.70",
+  "version": "1.1.0",
   "majorVersion": "1",
-  "minorVersion": "1.0",
-  "commitHash": "3dbe37548eee6aca9fbeb081ef4eeb223a41123d",
-  "generated": "2026-07-18T18:40:57.704Z",
+  "minorVersion": "1.1",
+  "generated": "2026-12-23T09:54:55.482Z",
   "cdn": {
     "jsdelivr": {
       "url": "https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/loader.js",
-      "immediateUrl": "https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@3dbe37548eee6aca9fbeb081ef4eeb223a41123d/latest/loader.js",
       "recommended": true,
       "features": [
         "global-edge",
         "auto-minify",
         "high-availability"
       ],
-      "updateTime": "5-24 hours (use immediateUrl for instant updates)"
+      "updateTime": "5-24 hours"
     },
     "statically": {
       "url": "https://cdn.statically.io/gh/iSales-AI/isales-widget/main/latest/loader.js",
-      "immediateUrl": "https://cdn.statically.io/gh/iSales-AI/isales-widget/3dbe37548eee6aca9fbeb081ef4eeb223a41123d/latest/loader.js",
       "recommended": true,
       "features": [
         "fast",
@@ -29,7 +26,6 @@
     },
     "githack": {
       "url": "https://raw.githack.com/iSales-AI/isales-widget/main/latest/loader.js",
-      "immediateUrl": "https://raw.githack.com/iSales-AI/isales-widget/3dbe37548eee6aca9fbeb081ef4eeb223a41123d/latest/loader.js",
       "recommended": false,
       "features": [
         "no-rate-limits",
@@ -39,7 +35,6 @@
     },
     "github": {
       "url": "https://raw.githubusercontent.com/iSales-AI/isales-widget/main/latest/loader.js",
-      "immediateUrl": "https://raw.githubusercontent.com/iSales-AI/isales-widget/3dbe37548eee6aca9fbeb081ef4eeb223a41123d/latest/loader.js",
       "recommended": false,
       "features": [
         "direct",
@@ -65,7 +60,6 @@
   ],
   "integration": {
     "basic": "<script src=\"https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/loader.js\"></script>",
-    "immediate": "<script src=\"https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@3dbe37548eee6aca9fbeb081ef4eeb223a41123d/latest/loader.js\"></script>",
     "fallback": "<script>\n(function() {\n  var cdns = [\n    'https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/loader.js',\n    'https://cdn.statically.io/gh/iSales-AI/isales-widget/main/latest/loader.js',\n    'https://raw.githack.com/iSales-AI/isales-widget/main/latest/loader.js'\n  ];\n  var currentCdn = 0;\n  function loadFromCdn() {\n    if (currentCdn >= cdns.length) return;\n    var script = document.createElement('script');\n    script.async = true;\n    script.src = cdns[currentCdn];\n    script.onerror = function() { currentCdn++; loadFromCdn(); };\n    document.head.appendChild(script);\n  }\n  loadFromCdn();\n})();\n</script>"
   }
 }

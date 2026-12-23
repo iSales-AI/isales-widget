@@ -7,7 +7,7 @@
 [![iSales.ai](https://img.shields.io/badge/🌐%20Visit-isales.ai-4f46e5?style=for-the-badge&logoColor=white)](https://isales.ai)
 
 [![Latest Version](https://img.shields.io/github/v/tag/iSales-AI/isales-widget?label=version&color=blue)](https://github.com/iSales-AI/isales-widget/releases)
-[![Bundle Size](https://img.shields.io/badge/bundle%20size-%3C50KB-success)](https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/)
+[![Bundle Size](https://img.shields.io/badge/gzip%20size-%3C175KB-success)](https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/)
 [![JSDelivr](https://img.shields.io/badge/CDN-JSDelivr-ff5722)](https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/)
 [![Statically](https://img.shields.io/badge/CDN-Statically-4CAF50)](https://cdn.statically.io/gh/iSales-AI/isales-widget/main/)
 [![GitHack](https://img.shields.io/badge/CDN-GitHack-9C27B0)](https://raw.githack.com/iSales-AI/isales-widget/main/)
@@ -33,7 +33,7 @@
 
 ### 🔄 Status & Metrics
 - **Version**: Current release version
-- **Bundle Size**: Total gzipped size (target: <50KB)
+- **Bundle Size**: Total gzipped size (limit: 175KB)
 - **Build Status**: CI/CD pipeline status
 - **CDN Uptime**: JSDelivr availability
 - **CDN Hits**: Monthly download count
@@ -133,12 +133,12 @@ AI anticipates visitor needs, guides them to the right pages, resolves 80% of su
 
 **Step 3:** Watch your conversions soar! 📈
 
-> **🔄 Auto-Update Enabled:** Widget automatically updates to the latest version every 5 minutes  
+> **🔄 Always Up to Date:** Every page view gets the latest version of the widget  
 > **💡 Pro Tip:** Start with our free tier - no credit card required
 
 ### ✨ **What Happens After Integration**
 
-🔄 **Automatic Updates**: Your widget checks for new versions every 5 minutes and auto-updates  
+🔄 **Automatic Updates**: Every page view gets the latest version  
 🚀 **Zero Maintenance**: No manual updates required - always get the latest features  
 📊 **Performance Tracking**: Update events are tracked in your analytics dashboard  
 🛡️ **Reliable Delivery**: Multiple CDN fallbacks ensure 99.9% uptime
@@ -146,15 +146,6 @@ AI anticipates visitor needs, guides them to the right pages, resolves 80% of su
 ## 📦 CDN URLs
 
 ### 🚀 CDN URLs (Multiple Strategies)
-
-#### ⚡ Immediate Updates (Commit-Hash URLs)
-For instant access to the latest version without waiting for CDN cache:
-- **JSDelivr**: `https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@3dbe375/latest/loader.js`
-- **Statically**: `https://cdn.statically.io/gh/iSales-AI/isales-widget/3dbe375/latest/loader.js`
-- **GitHack**: `https://raw.githack.com/iSales-AI/isales-widget/3dbe375/latest/loader.js`
-- **GitHub Raw**: `https://raw.githubusercontent.com/iSales-AI/isales-widget/3dbe375/latest/loader.js`
-
-> **🚀 Use these URLs for immediate access to v1.0.70** - No waiting for CDN cache!
 
 #### 🔄 Auto-Updating (Branch-Based URLs)
 Standard URLs that auto-update (may take 5-24 hours for JSDelivr):
@@ -165,10 +156,10 @@ Standard URLs that auto-update (may take 5-24 hours for JSDelivr):
 
 #### 📌 Version-Specific (Pinned)
 For production environments requiring specific versions:
-- **JSDelivr**: `https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/versions/v1.0.70/loader.js`
-- **Statically**: `https://cdn.statically.io/gh/iSales-AI/isales-widget/main/versions/v1.0.70/loader.js`
-- **GitHack**: `https://raw.githack.com/iSales-AI/isales-widget/main/versions/v1.0.70/loader.js`
-- **GitHub Raw**: `https://raw.githubusercontent.com/iSales-AI/isales-widget/main/versions/v1.0.70/loader.js`
+- **JSDelivr**: `https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/versions/v1.1.0/loader.js`
+- **Statically**: `https://cdn.statically.io/gh/iSales-AI/isales-widget/main/versions/v1.1.0/loader.js`
+- **GitHack**: `https://raw.githack.com/iSales-AI/isales-widget/main/versions/v1.1.0/loader.js`
+- **GitHub Raw**: `https://raw.githubusercontent.com/iSales-AI/isales-widget/main/versions/v1.1.0/loader.js`
 
 ### 🔄 CDN Comparison
 
@@ -184,9 +175,6 @@ For production environments requiring specific versions:
 Choose the right CDN strategy for your use case:
 
 ```javascript
-// ⚡ IMMEDIATE ACCESS (v1.0.70 - No waiting!)
-<script src="https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@3dbe375/latest/loader.js"></script>
-
 // 🚀 Production (Recommended - Auto-updating)
 <script src="https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/latest/loader.js"></script>
 
@@ -197,7 +185,7 @@ Choose the right CDN strategy for your use case:
 <script src="https://raw.githack.com/iSales-AI/isales-widget/main/latest/loader.js"></script>
 
 // 📦 Version-Pinned (Production)
-<script src="https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/versions/v1.0.70/loader.js"></script>
+<script src="https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/versions/v1.1.0/loader.js"></script>
 ```
 
 **Performance Tips:**
@@ -304,7 +292,7 @@ window.iSalesWidget.push(['sendMessage', 'Hello!']);
 
 ## 📊 Version Information
 
-- **Latest Release**: v1.0.70 (2026-07-18)
+- **Latest Release**: v1.1.0 (2026-12-23)
 - **Next-Gen AI**: Powered by advanced language models
 - **Enterprise Ready**: 99.9% uptime, SOC2 compliant
 
@@ -314,51 +302,3 @@ window.iSalesWidget.push(['sendMessage', 'Hello!']);
 - **📚 Full Documentation**: [Complete setup guide](https://isales.ai/docs/welcome-to-isales-chatbot)  
 - **💬 Get Support**: [Help center](https://t.me/isales_ai)
 - **🐛 Report Issues**: [GitHub Issues](https://github.com/iSales-AI/isales-widget/issues)
-- **🧪 Test Auto-Updates**: [CDN Test Script](https://github.com/iSales-AI/isales-widget/blob/main/scripts/test-public-cdn-update.mjs)
-
-## 🧪 Testing Auto-Update Functionality
-
-Validate that your CDN setup correctly supports auto-updates:
-
-```bash
-# Test all CDNs with latest version
-curl -s https://raw.githubusercontent.com/iSales-AI/isales-widget/main/scripts/test-public-cdn-update.mjs | node
-
-# Test specific version
-curl -s https://raw.githubusercontent.com/iSales-AI/isales-widget/main/scripts/test-public-cdn-update.mjs | node - versions/v1
-
-# Test with custom repository
-PUBLIC_REPO=your-org/your-repo curl -s https://raw.githubusercontent.com/iSales-AI/isales-widget/main/scripts/test-public-cdn-update.mjs | node
-```
-
-### Expected Test Results
-
-✅ **All CDNs should pass these tests:**
-- Loader accessibility and auto-update logic
-- Widget file availability and correct headers
-- Manifest.json version checking endpoint
-- Cache-busting parameter support
-- Version comparison and reload functionality
-
-🎯 **Performance Benchmarks:**
-- JSDelivr: 99%+ success rate (recommended)
-- Statically: 95%+ success rate (fast alternative)
-- GitHack: 90%+ success rate (development)
-- GitHub Raw: 85%+ success rate (basic)
-
-### Auto-Update Monitoring
-
-Monitor update behavior in your browser console:
-
-```javascript
-// Check current widget version
-console.log(window.iSalesWidget._version);
-
-// Monitor update events
-window.addEventListener('beforeunload', () => {
-  console.log('Widget version check triggered page reload');
-});
-
-// View update metrics
-console.log(window.iSalesWidget.getMetrics());
-```
