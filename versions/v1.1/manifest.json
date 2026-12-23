@@ -1,8 +1,8 @@
 {
-  "version": "1.1.0",
+  "version": "1.1.1",
   "majorVersion": "1",
   "minorVersion": "1.1",
-  "generated": "2026-12-23T09:54:55.481Z",
+  "generated": "2026-12-23T16:01:19.627Z",
   "cdn": {
     "jsdelivr": {
       "url": "https://cdn.jsdelivr.net/gh/iSales-AI/isales-widget@main/versions/v1.1/loader.js",

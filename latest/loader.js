@@ -20,8 +20,8 @@
 
   // Filled in by scripts/release-files.js
   const PLACEHOLDER = /^\{/;
-  const VERSION = PLACEHOLDER.test('1.1.0') ? 'dev' : '1.1.0';
-  const BUILD_TIME = '2026-12-23T09:54:51.118Z';
+  const VERSION = PLACEHOLDER.test('1.1.1') ? 'dev' : '1.1.1';
+  const BUILD_TIME = '2026-12-23T16:01:16.622Z';
   // On our CDN: { base, integrity } of the exact version
   const RELEASE = /* RELEASE */ null;
 
